@@ -109,6 +109,7 @@ fn runCompleteCommand(
     args: []const []const u8,
     cmd: sci.CompleteCommand,
 ) !u8 {
+    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
     switch (cmd) {
         .help => {
             try writeStdout(io, sci.complete_help_text);
@@ -139,32 +140,31 @@ fn runCompleteCommand(
                 &report,
             ) catch |err| switch (err) {
                 error.ShellNotDetected => {
-                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
                     try printStderr(io, arena, "{s}: ERROR: could not detect current shell from $SHELL; specify one of: bash, zsh, fish, powershell, pwsh, all\n", .{prog});
                     return 1;
                 },
                 error.HomeDirNotFound => {
-                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
                     try printStderr(io, arena, "{s}: ERROR: could not determine home directory\n", .{prog});
                     return 1;
                 },
-                error.SystemScopeUnsupportedOnWindows => {
-                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
-                    try printStderr(io, arena, "{s}: ERROR: --system completion install is not supported on Windows; omit --system or use install.ps1 -Scope Machine\n", .{prog});
-                    return 1;
-                },
                 error.AccessDenied => {
-                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
                     try printStderr(io, arena, "{s}: ERROR: permission denied installing shell completion (try sudo or --user)\n", .{prog});
                     return 1;
                 },
-                else => return err,
+                else => |e| {
+                    if (comptime builtin.os.tag == .windows) {
+                        if (e == error.SystemScopeUnsupportedOnWindows) {
+                            try printStderr(io, arena, "{s}: ERROR: --system completion install is not supported on Windows; omit --system or use install.ps1 -Scope Machine\n", .{prog});
+                            return 1;
+                        }
+                    }
+                    return e;
+                },
             };
             try writeStdout(io, report.items);
             return 0;
         },
         .err => |msg| {
-            const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
             try printStderr(io, arena, "{s}: ERROR: {s}\n{s}", .{ prog, msg, sci.complete_usage_text });
             return 1;
         },
