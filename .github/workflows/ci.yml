@@ -34,6 +34,11 @@ jobs:
         run: |
           zig build run -- --version
           zig build run -- --help
+          zig build run -- _complete --help
+          zig build run -- _complete bash
+          zig build run -- _complete zsh
+          zig build run -- _complete fish
+          zig build run -- _complete powershell
 
   build:
     name: Build (${{ matrix.target }})

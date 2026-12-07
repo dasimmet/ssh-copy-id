@@ -8,6 +8,7 @@ INSTALL_DIR="${SSH_COPY_ID_INSTALL_DIR:-}"
 SCOPE="${SSH_COPY_ID_SCOPE:-auto}"
 LIBC="${SSH_COPY_ID_LIBC:-musl}"
 MODIFY_PATH=0
+COMPLETIONS="${SSH_COPY_ID_COMPLETIONS:-}"
 
 usage() {
     cat <<EOF
@@ -18,20 +19,21 @@ Usage:
   sh install.sh [OPTIONS]
 
 By default, installs into an existing writable directory already in PATH and
-never edits shell profile files unless --modify-path is explicitly passed.
+never edits shell profile files unless --modify-path or --completions is passed.
 
 Options:
-  --version <tag>   Release tag, 'latest' (default; falls back to main build), or 'main'
-  --dir <path>      Override installation directory
-  --user            Prefer user-writable directories (~/.local/bin fallback, no admin)
-  --system          Install system-wide (/usr/local/bin, uses sudo/doas if needed)
-  --libc <type>     Linux libc variant: musl (default, static) or gnu
-  --modify-path     Edit shell profile files if install dir is not in PATH
-  -h, --help        Show this help message
+  --version <tag>       Release tag, 'latest' (default; falls back to main build), or 'main'
+  --dir <path>          Override installation directory
+  --user                Prefer user-writable directories (~/.local/bin fallback, no admin)
+  --system              Install system-wide (/usr/local/bin, uses sudo/doas if needed)
+  --libc <type>         Linux libc variant: musl (default, static) or gnu
+  --modify-path         Edit shell profile files if install dir is not in PATH
+  --completions [shell] Set up shell completion (auto, all, bash, zsh, fish, or pwsh)
+  -h, --help            Show this help message
 
 Environment overrides:
   SSH_COPY_ID_VERSION, SSH_COPY_ID_INSTALL_DIR, SSH_COPY_ID_SCOPE,
-  SSH_COPY_ID_LIBC, SSH_COPY_ID_PAGES_URL
+  SSH_COPY_ID_LIBC, SSH_COPY_ID_PAGES_URL, SSH_COPY_ID_COMPLETIONS
 EOF
 }
 
@@ -73,6 +75,31 @@ while [ "$#" -gt 0 ]; do
             MODIFY_PATH=1
             shift
             ;;
+        --completions)
+            if [ "$#" -ge 2 ]; then
+                case "$2" in
+                    -*)
+                        COMPLETIONS="auto"
+                        shift
+                        ;;
+                    *)
+                        COMPLETIONS="$2"
+                        shift 2
+                        ;;
+                esac
+            else
+                COMPLETIONS="auto"
+                shift
+            fi
+            ;;
+        --completions=*)
+            COMPLETIONS="${1#--completions=}"
+            shift
+            ;;
+        --no-completions)
+            COMPLETIONS=""
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -82,6 +109,11 @@ while [ "$#" -gt 0 ]; do
             ;;
     esac
 done
+
+case "$COMPLETIONS" in
+    ""|0|false|no|1|true|yes|auto|all|bash|zsh|fish|powershell|pwsh) ;;
+    *) err "unsupported completion shell '$COMPLETIONS' (expected auto, all, bash, zsh, fish, or pwsh)" ;;
+esac
 
 detect_os() {
     os_raw=$(uname -s)
@@ -482,4 +514,37 @@ fi
 
 log "Installed ssh-copy-id to ${DEST_BIN}"
 "${DEST_BIN}" --version || true
+setup_completions() {
+    [ -n "$COMPLETIONS" ] || return 0
+
+    case "$COMPLETIONS" in
+        0|false|no) return 0 ;;
+        1|true|yes|auto) target_shell="auto" ;;
+        all|bash|zsh|fish|powershell|pwsh) target_shell="$COMPLETIONS" ;;
+        *) err "unsupported completion shell '$COMPLETIONS' (expected auto, all, bash, zsh, fish, or pwsh)" ;;
+    esac
+
+    if [ "$target_shell" = "auto" ]; then
+        detected=$(basename "${SHELL:-}")
+        case "$detected" in
+            bash|zsh|fish|pwsh) target_shell="$detected" ;;
+            *)
+                log "Warning: could not detect shell from \$SHELL ('${SHELL:-}'); skipping completion setup."
+                log "Re-run with --completions=bash|zsh|fish|pwsh, or run: ${DEST_BIN} _complete --help"
+                return 0
+                ;;
+        esac
+    fi
+
+    if [ "$SCOPE" = "system" ] || { [ "$SCOPE" = "auto" ] && [ "$(id -u)" = "0" ]; }; then
+        if [ "$(id -u)" = "0" ]; then
+            "${DEST_BIN}" _complete --install --system "$target_shell"
+        else
+            run_privileged "${DEST_BIN}" _complete --install --system "$target_shell"
+        fi
+    else
+        "${DEST_BIN}" _complete --install --user "$target_shell"
+    fi
+}
+setup_completions
 handle_path_status "$DEST_DIR"

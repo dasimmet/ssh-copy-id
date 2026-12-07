@@ -20,6 +20,7 @@ Visit [https://dasimmet.github.io/ssh-copy-id/](https://dasimmet.github.io/ssh-c
   - `-h`, `-?`, `--help` — Print usage and option summary.
   - `--version` — Print embedded version string.
   - `--remote-shell <shell>` — Override remote target detection (`auto`, `sh`, `bash`, `zsh`, `fish`, `powershell`, `pwsh`, `cmd`, `netscreen`).
+  - `_complete <shell>` — Print or install shell completion scripts (`bash`, `zsh`, `fish`, `powershell`, `pwsh`).
 - **Compiled-in embedded remote scripts** (`@embedFile`):
   - [remote_posix.sh](src/scripts/remote_posix.sh) — POSIX `sh` script (`sh`, `dash`, `ash`, `bash`, `ksh`, plus `zsh`/`fish`/`csh` via `exec sh -c`), handles `~/` expansion, `umask 077`, trailing newline normalization, and SELinux `restorecon`.
   - [remote_zsh.zsh](src/scripts/remote_zsh.zsh) — Zsh-native remote script.
@@ -71,6 +72,35 @@ ssh-copy-id -n -i ~/.ssh/id_ed25519 user@example.com
 
 # Install via SFTP when remote shell execution is restricted
 ssh-copy-id -s user@example.com
+```
+
+### Shell completion
+
+The `install.sh` and `install.ps1` installers can optionally set up shell completion when passed `--completions` (or `--completions=<shell>`) / `-Completions`.
+
+With just the `ssh-copy-id` binary installed, you can set up completion automatically:
+
+```sh
+ssh-copy-id _complete --install
+```
+
+Or configure your shell manually using `ssh-copy-id _complete <shell>`:
+
+```sh
+# Bash (~/.bashrc)
+eval "$(ssh-copy-id _complete bash)"
+
+# Zsh (~/.zshrc, after compinit)
+eval "$(ssh-copy-id _complete zsh)"
+
+# Fish
+mkdir -p ~/.config/fish/completions
+ssh-copy-id _complete fish > ~/.config/fish/completions/ssh-copy-id.fish
+```
+
+```powershell
+# PowerShell ($PROFILE)
+ssh-copy-id _complete powershell | Out-String | Invoke-Expression
 ```
 
 ## Testing

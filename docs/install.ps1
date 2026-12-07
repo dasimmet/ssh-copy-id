@@ -6,6 +6,8 @@ param(
     [string]$Scope = $(if ($env:SSH_COPY_ID_SCOPE) { $env:SSH_COPY_ID_SCOPE } else { "Auto" }),
     [string]$PagesUrl = $(if ($env:SSH_COPY_ID_PAGES_URL) { $env:SSH_COPY_ID_PAGES_URL } else { "https://dasimmet.github.io/ssh-copy-id" }),
     [switch]$ModifyPath,
+    [Alias("Completion")]
+    [switch]$Completions,
     [switch]$Help
 )
 
@@ -17,16 +19,17 @@ ssh-copy-id installer for Windows
 
 Usage:
   irm https://dasimmet.github.io/ssh-copy-id/install.ps1 | iex
-  & ([scriptblock]::Create((irm https://dasimmet.github.io/ssh-copy-id/install.ps1))) [-Version <tag|latest|main>] [-Scope Auto|User|Machine] [-InstallDir <dir>] [-ModifyPath]
+  & ([scriptblock]::Create((irm https://dasimmet.github.io/ssh-copy-id/install.ps1))) [-Version <tag|latest|main>] [-Scope Auto|User|Machine] [-InstallDir <dir>] [-ModifyPath] [-Completions]
 
 By default, installs into an existing writable directory already in PATH and
-never modifies User or Machine PATH unless -ModifyPath is explicitly passed.
+never modifies User/Machine PATH or PowerShell profiles unless -ModifyPath or -Completions is passed.
 
 Environment overrides:
   SSH_COPY_ID_VERSION         Release tag, 'latest' (default; falls back to main build), or 'main'
   SSH_COPY_ID_SCOPE           Auto, User, or Machine (default: Auto)
   SSH_COPY_ID_INSTALL_DIR     Override destination directory
   SSH_COPY_ID_PAGES_URL       Override GitHub Pages base URL
+  SSH_COPY_ID_COMPLETIONS     Set to '1' or 'true' to install PowerShell completion
 "@
     return
 }
@@ -218,6 +221,98 @@ function Add-ToPath {
     }
 }
 
+function Add-LineToProfileIfMissing {
+    param(
+        [string]$ProfilePath,
+        [string]$Line
+    )
+    if (-not $ProfilePath) { return }
+    $dir = Split-Path -Parent $ProfilePath
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    }
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $existing = ""
+    if (Test-Path -LiteralPath $ProfilePath) {
+        $existing = [System.IO.File]::ReadAllText($ProfilePath)
+        if ($existing.Contains($Line)) {
+            return
+        }
+    }
+    $prefix = if ($existing.Length -gt 0 -and -not $existing.EndsWith("`n")) { [Environment]::NewLine } else { "" }
+    [System.IO.File]::WriteAllText($ProfilePath, $existing + $prefix + $Line + [Environment]::NewLine, $utf8NoBom)
+    Write-Host "Enabled PowerShell completion in $ProfilePath"
+}
+
+function Install-PowerShellCompletion {
+    param(
+        [string]$ExePath,
+        [string]$BinDir,
+        [ValidateSet("User", "Machine")][string]$TargetScope
+    )
+
+    $compLines = & $ExePath _complete powershell
+    $compScript = ($compLines -join [Environment]::NewLine) + [Environment]::NewLine
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+    if ($TargetScope -eq "Machine") {
+        $compFile = Join-Path $BinDir "ssh-copy-id.completion.ps1"
+    } else {
+        $localAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME "AppData\Local" }
+        $compFile = Join-Path $localAppData "ssh-copy-id\completions\ssh-copy-id.ps1"
+    }
+
+    $compDir = Split-Path -Parent $compFile
+    if (-not (Test-Path -LiteralPath $compDir)) {
+        New-Item -ItemType Directory -Force -Path $compDir | Out-Null
+    }
+    [System.IO.File]::WriteAllText($compFile, $compScript, $utf8NoBom)
+    Write-Host "Installed PowerShell completion to $compFile"
+
+    $escapedFile = $compFile.Replace("'", "''")
+    $hookLine = "if (Test-Path '$escapedFile') { . '$escapedFile' }"
+
+    if ($TargetScope -eq "Machine") {
+        $machineProfile = if ($PROFILE -and $PROFILE.AllUsersAllHosts) {
+            $PROFILE.AllUsersAllHosts
+        } elseif ($PSHOME) {
+            Join-Path $PSHOME "Microsoft.PowerShell_profile.ps1"
+        } else {
+            $null
+        }
+        if ($machineProfile) {
+            Add-LineToProfileIfMissing -ProfilePath $machineProfile -Line $hookLine
+        }
+    } else {
+        $profileTargets = New-Object System.Collections.Generic.List[string]
+        $docsDir = [Environment]::GetFolderPath("MyDocuments")
+        if ($PROFILE) {
+            $profileTargets.Add([string]$PROFILE)
+        } elseif ($docsDir) {
+            $sub = if ($PSVersionTable.PSVersion.Major -ge 6) { "PowerShell" } else { "WindowsPowerShell" }
+            $profileTargets.Add((Join-Path $docsDir "$sub\Microsoft.PowerShell_profile.ps1"))
+        }
+
+        if ($docsDir) {
+            foreach ($editionDir in @("WindowsPowerShell", "PowerShell")) {
+                $edPath = Join-Path $docsDir $editionDir
+                $edProf = Join-Path $edPath "Microsoft.PowerShell_profile.ps1"
+                if ((Test-Path -LiteralPath $edPath) -and -not ($profileTargets -contains $edProf)) {
+                    $profileTargets.Add($edProf)
+                }
+            }
+        }
+
+        foreach ($p in $profileTargets) {
+            Add-LineToProfileIfMissing -ProfilePath $p -Line $hookLine
+        }
+    }
+
+    try {
+        . $compFile
+    } catch {}
+}
+
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.ServicePointManager]::SecurityProtocol
 } catch {}
@@ -314,6 +409,13 @@ try {
 
     Write-Host "Installed ssh-copy-id to $destExe"
     & $destExe --version
+
+    $useCompletions = $Completions.IsPresent -or (
+        $env:SSH_COPY_ID_COMPLETIONS -and $env:SSH_COPY_ID_COMPLETIONS -notmatch '^(0|false|no)$'
+    )
+    if ($useCompletions) {
+        Install-PowerShellCompletion -ExePath $destExe -BinDir $InstallDir -TargetScope $effectiveScope
+    }
 
     if (-not (Test-InCurrentPath $InstallDir)) {
         if ($ModifyPath) {

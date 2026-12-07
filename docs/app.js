@@ -10,6 +10,7 @@
     channel: "latest",
     scope: "user",
     modifyPath: false,
+    completions: false,
     detected: {
       os: "unknown",
       osLabel: "Unknown OS",
@@ -141,6 +142,7 @@
     var isMain = state.channel === "main";
     var isSystem = state.scope === "system";
     var modifyPath = state.modifyPath;
+    var completions = state.completions;
 
     var shUrl = PAGES_URL + "/install.sh";
     var psUrl = PAGES_URL + "/install.ps1";
@@ -149,6 +151,7 @@
     if (isMain) unixArgs.push("--version", "main");
     if (isSystem) unixArgs.push("--system");
     if (modifyPath) unixArgs.push("--modify-path");
+    if (completions) unixArgs.push("--completions");
 
     var unixSuffix = unixArgs.length ? " -s -- " + unixArgs.join(" ") : "";
     var unixCurl = "curl -fsSL " + shUrl + " | sh" + unixSuffix;
@@ -158,6 +161,7 @@
     if (isMain) psArgs.push("-Version main");
     if (isSystem) psArgs.push("-Scope Machine");
     if (modifyPath) psArgs.push("-ModifyPath");
+    if (completions) psArgs.push("-Completions");
 
     var psCmd;
     if (psArgs.length === 0) {
@@ -369,6 +373,14 @@
     if (modifyPathCheckbox) {
       modifyPathCheckbox.addEventListener("change", function () {
         state.modifyPath = !!modifyPathCheckbox.checked;
+        render();
+      });
+    }
+
+    var completionsCheckbox = document.getElementById("opt-completions");
+    if (completionsCheckbox) {
+      completionsCheckbox.addEventListener("change", function () {
+        state.completions = !!completionsCheckbox.checked;
         render();
       });
     }

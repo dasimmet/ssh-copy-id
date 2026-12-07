@@ -23,8 +23,11 @@ pub fn main(init: std.process.Init) !u8 {
             return 0;
         },
         .version => {
-            try writeStdout(io, "ssh-copy-id " ++ build_options.version ++ "\n");
+            try writeStdout(io, std.fmt.comptimePrint("ssh-copy-id {s}\n", .{build_options.version}));
             return 0;
+        },
+        .complete => |cmd| {
+            return runCompleteCommand(arena, io, init.environ_map, args, cmd);
         },
         .err => |msg| {
             const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
@@ -97,6 +100,85 @@ pub fn main(init: std.process.Init) !u8 {
 
     try printSummary(io, arena, opts, host, new_keys.len);
     return 0;
+}
+
+fn runCompleteCommand(
+    arena: Allocator,
+    io: Io,
+    environ_map: *const std.process.Environ.Map,
+    args: []const []const u8,
+    cmd: sci.CompleteCommand,
+) !u8 {
+    switch (cmd) {
+        .help => {
+            try writeStdout(io, sci.complete_help_text);
+            return 0;
+        },
+        .script => |shell| {
+            try writeStdout(io, shell.script());
+            return 0;
+        },
+        .hosts => |prefix| {
+            const hosts = try sci.collectCompletionHosts(arena, io, environ_map, prefix);
+            try writeLinesStdout(io, arena, hosts);
+            return 0;
+        },
+        .keys => |prefix| {
+            const keys = try sci.collectCompletionKeys(arena, io, environ_map, prefix);
+            try writeLinesStdout(io, arena, keys);
+            return 0;
+        },
+        .install => |cfg| {
+            var report: std.ArrayList(u8) = .empty;
+            sci.complete_install.installShellCompletion(
+                arena,
+                io,
+                environ_map,
+                cfg,
+                sci.embeddedCompletionScripts(),
+                &report,
+            ) catch |err| switch (err) {
+                error.ShellNotDetected => {
+                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
+                    try printStderr(io, arena, "{s}: ERROR: could not detect current shell from $SHELL; specify one of: bash, zsh, fish, powershell, pwsh, all\n", .{prog});
+                    return 1;
+                },
+                error.HomeDirNotFound => {
+                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
+                    try printStderr(io, arena, "{s}: ERROR: could not determine home directory\n", .{prog});
+                    return 1;
+                },
+                error.SystemScopeUnsupportedOnWindows => {
+                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
+                    try printStderr(io, arena, "{s}: ERROR: --system completion install is not supported on Windows; omit --system or use install.ps1 -Scope Machine\n", .{prog});
+                    return 1;
+                },
+                error.AccessDenied => {
+                    const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
+                    try printStderr(io, arena, "{s}: ERROR: permission denied installing shell completion (try sudo or --user)\n", .{prog});
+                    return 1;
+                },
+                else => return err,
+            };
+            try writeStdout(io, report.items);
+            return 0;
+        },
+        .err => |msg| {
+            const prog = if (args.len > 0 and args[0].len > 0) sci.pathBasename(args[0]) else "ssh-copy-id";
+            try printStderr(io, arena, "{s}: ERROR: {s}\n{s}", .{ prog, msg, sci.complete_usage_text });
+            return 1;
+        },
+    }
+}
+
+fn writeLinesStdout(io: Io, arena: Allocator, lines: []const []const u8) !void {
+    if (lines.len == 0) return;
+    var out: std.ArrayList(u8) = .empty;
+    for (lines) |line| {
+        try out.appendSlice(arena, line);
+        try out.append(arena, '\n');
+    }
+    try writeStdout(io, out.items);
 }
 
 fn discoverKeys(

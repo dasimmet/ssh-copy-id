@@ -40,7 +40,8 @@
       <p>
         Both installers verify SHA-256 checksums, work with or without administrative privileges, and look for an
         existing writable directory on your <code>PATH</code> without modifying shell configs or Windows
-        <code>PATH</code> unless you pass <code>--modify-path</code> / <code>-ModifyPath</code>.
+        <code>PATH</code> unless you pass <code>--modify-path</code> / <code>-ModifyPath</code> or opt into
+        <code>--completions</code> / <code>-Completions</code>.
       </p>
 
       <div class="detect-bar" role="status" aria-live="polite">
@@ -64,6 +65,11 @@
         <label class="control-group" style="cursor: pointer;">
           <input type="checkbox" id="opt-modify-path">
           <span>Modify <code>PATH</code> if needed</span>
+        </label>
+
+        <label class="control-group" style="cursor: pointer;">
+          <input type="checkbox" id="opt-completions">
+          <span>Install shell completions</span>
         </label>
       </div>
 
@@ -135,9 +141,10 @@
         </table>
       </div>
       <p style="margin-top: 12px;">
-        To override the directory or opt into updating <code>PATH</code>, pass <code>--dir &lt;path&gt;</code> or
-        <code>--modify-path</code> to <a href="install.sh">install.sh</a>, or <code>-InstallDir &lt;path&gt;</code> /
-        <code>-ModifyPath</code> to <a href="install.ps1">install.ps1</a>.
+        To override the directory, update <code>PATH</code>, or enable shell completion, pass
+        <code>--dir &lt;path&gt;</code>, <code>--modify-path</code>, or <code>--completions [shell]</code> to
+        <a href="install.sh">install.sh</a>, or <code>-InstallDir &lt;path&gt;</code>, <code>-ModifyPath</code>,
+        or <code>-Completions</code> to <a href="install.ps1">install.ps1</a>.
       </p>
     </section>
 
@@ -202,6 +209,10 @@
               <td><code>-h</code>, <code>-?</code>, <code>--help</code></td>
               <td>Print option summary and exit.</td>
             </tr>
+            <tr>
+              <td><code>_complete &lt;shell&gt;</code></td>
+              <td>Print or install shell completion (<code>bash</code>, <code>zsh</code>, <code>fish</code>, <code>powershell</code>, <code>pwsh</code>, or <code>--install</code>).</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -212,8 +223,31 @@
           <pre><code id="examples-cmd">ssh-copy-id user@example.com
 ssh-copy-id -i ~/.ssh/id_ed25519.pub -p 2222 user@example.com
 ssh-copy-id -n -i ~/.ssh/id_ed25519 user@example.com
-ssh-copy-id --remote-shell powershell admin@win-host</code></pre>
+ssh-copy-id --remote-shell powershell admin@win-host
+ssh-copy-id _complete --install</code></pre>
           <button type="button" class="copy-btn" data-copy-target="examples-cmd">Copy</button>
+        </div>
+      </div>
+
+      <h3>Manual shell completion setup</h3>
+      <p>
+        With only the <code>ssh-copy-id</code> binary installed, run <code>ssh-copy-id _complete --install</code>
+        to configure your shell automatically, or load completion manually:
+      </p>
+      <div class="code-panel standalone">
+        <div class="code-row">
+          <pre><code id="completion-examples-cmd"># Bash (~/.bashrc)
+eval "$(ssh-copy-id _complete bash)"
+
+# Zsh (~/.zshrc, after compinit)
+eval "$(ssh-copy-id _complete zsh)"
+
+# Fish
+mkdir -p ~/.config/fish/completions && ssh-copy-id _complete fish &gt; ~/.config/fish/completions/ssh-copy-id.fish
+
+# PowerShell ($PROFILE)
+ssh-copy-id _complete powershell | Out-String | Invoke-Expression</code></pre>
+          <button type="button" class="copy-btn" data-copy-target="completion-examples-cmd">Copy</button>
         </div>
       </div>
     </section>

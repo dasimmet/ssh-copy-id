@@ -3,27 +3,126 @@ const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Environ = std.process.Environ;
+pub const complete_install = @import("complete.zig");
 
 pub const usage_text =
-    "Usage: ssh-copy-id [-h|-?|-f|-n|-s|-x] [-i [identity_file]] [-t target_path] [-F ssh_config] [[-o ssh_option] ...] [-p port] [user@]hostname\n";
+    \\Usage: ssh-copy-id [-h|-?|-f|-n|-s|-x] [-i [identity_file]] [-t target_path] [-F ssh_config] [[-o ssh_option] ...] [-p port] [user@]hostname
+    \\
+;
 
 pub const help_text =
-    usage_text ++
-    "\n" ++
-    "Options:\n" ++
-    "  -f                   Forced mode: do not check if keys are already installed\n" ++
-    "  -n                   Dry-run: print keys that would be installed\n" ++
-    "  -s                   SFTP mode: install keys using sftp instead of remote shell\n" ++
-    "  -x                   Debug mode: trace ssh/sftp/ssh-add commands\n" ++
-    "  -i [identity_file]   Use only key(s) in identity_file (appends .pub if missing),\n" ++
-    "                       or default_ID_file when identity_file is omitted\n" ++
-    "  -t target_path       Remote authorized_keys path (default: .ssh/authorized_keys)\n" ++
-    "  -F ssh_config        Pass configuration file to ssh/sftp\n" ++
-    "  -o ssh_option        Pass option to ssh/sftp (repeatable)\n" ++
-    "  -p port              Connect to specified port on the remote host\n" ++
-    "  -h, -?, --help       Print this help summary\n" ++
-    "  --version            Print version information\n" ++
-    "  --remote-shell <s>   Force remote shell (auto, sh, bash, zsh, fish, powershell, pwsh, cmd, netscreen)\n";
+    \\Usage: ssh-copy-id [-h|-?|-f|-n|-s|-x] [-i [identity_file]] [-t target_path] [-F ssh_config] [[-o ssh_option] ...] [-p port] [user@]hostname
+    \\
+    \\Options:
+    \\  -f                   Forced mode: do not check if keys are already installed
+    \\  -n                   Dry-run: print keys that would be installed
+    \\  -s                   SFTP mode: install keys using sftp instead of remote shell
+    \\  -x                   Debug mode: trace ssh/sftp/ssh-add commands
+    \\  -i [identity_file]   Use only key(s) in identity_file (appends .pub if missing),
+    \\                       or default_ID_file when identity_file is omitted
+    \\  -t target_path       Remote authorized_keys path (default: .ssh/authorized_keys)
+    \\  -F ssh_config        Pass configuration file to ssh/sftp
+    \\  -o ssh_option        Pass option to ssh/sftp (repeatable)
+    \\  -p port              Connect to specified port on the remote host
+    \\  -h, -?, --help       Print this help summary
+    \\  --version            Print version information
+    \\  --remote-shell <s>   Force remote shell (auto, sh, bash, zsh, fish, powershell, pwsh, cmd, netscreen)
+    \\
+    \\Subcommands:
+    \\  _complete <shell>    Print shell completion script (bash, zsh, fish, powershell, pwsh)
+    \\                       Run 'ssh-copy-id _complete --help' for setup instructions
+    \\
+;
+
+pub const complete_usage_text =
+    \\Usage: ssh-copy-id _complete <bash|zsh|fish|powershell|pwsh>
+    \\       ssh-copy-id _complete --install [auto|all|bash|zsh|fish|powershell|pwsh] [--user|--system]
+    \\
+;
+
+pub const complete_help_text =
+    \\Usage: ssh-copy-id _complete <bash|zsh|fish|powershell|pwsh>
+    \\       ssh-copy-id _complete --install [auto|all|bash|zsh|fish|powershell|pwsh] [--user|--system]
+    \\
+    \\Print or install shell completion scripts for ssh-copy-id.
+    \\
+    \\Supported shells:
+    \\  bash                 Bash completion script
+    \\  zsh                  Zsh completion script (#compdef ssh-copy-id)
+    \\  fish                 Fish completion script
+    \\  powershell, pwsh     PowerShell Register-ArgumentCompleter script
+    \\
+    \\Automatic setup (with just the binary installed):
+    \\  ssh-copy-id _complete --install [shell] [--user|--system]
+    \\
+    \\Manual setup examples:
+    \\  Bash (~/.bashrc):
+    \\    eval "$(ssh-copy-id _complete bash)"
+    \\    # or: mkdir -p ~/.local/share/bash-completion/completions && ssh-copy-id _complete bash > ~/.local/share/bash-completion/completions/ssh-copy-id
+    \\
+    \\  Zsh (~/.zshrc, after compinit):
+    \\    eval "$(ssh-copy-id _complete zsh)"
+    \\    # or save to a directory in $fpath as _ssh-copy-id
+    \\
+    \\  Fish:
+    \\    mkdir -p ~/.config/fish/completions && ssh-copy-id _complete fish > ~/.config/fish/completions/ssh-copy-id.fish
+    \\
+    \\  PowerShell ($PROFILE):
+    \\    ssh-copy-id _complete powershell | Out-String | Invoke-Expression
+    \\
+    \\Candidate queries (used internally by completion scripts):
+    \\  --hosts [prefix]     Print matching hosts from ~/.ssh/config and ~/.ssh/known_hosts
+    \\  --keys [prefix]      Print matching public key paths from ~/.ssh
+    \\
+;
+
+pub const CompletionShell = enum {
+    bash,
+    zsh,
+    fish,
+    powershell,
+
+    pub fn parse(raw: []const u8) ?CompletionShell {
+        var buf: [32]u8 = undefined;
+        if (raw.len == 0 or raw.len > buf.len) return null;
+        for (raw, 0..) |c, idx| {
+            buf[idx] = std.ascii.toLower(c);
+        }
+        const s = buf[0..raw.len];
+        if (std.mem.eql(u8, s, "bash")) return .bash;
+        if (std.mem.eql(u8, s, "zsh")) return .zsh;
+        if (std.mem.eql(u8, s, "fish")) return .fish;
+        if (std.mem.eql(u8, s, "powershell") or std.mem.eql(u8, s, "pwsh")) return .powershell;
+        return null;
+    }
+
+    pub fn script(self: CompletionShell) []const u8 {
+        return switch (self) {
+            .bash => @embedFile("completions/ssh-copy-id.bash"),
+            .zsh => @embedFile("completions/ssh-copy-id.zsh"),
+            .fish => @embedFile("completions/ssh-copy-id.fish"),
+            .powershell => @embedFile("completions/ssh-copy-id.ps1"),
+        };
+    }
+};
+
+pub const CompleteCommand = union(enum) {
+    help: void,
+    script: CompletionShell,
+    hosts: []const u8,
+    keys: []const u8,
+    install: complete_install.InstallConfig,
+    err: []const u8,
+};
+
+pub fn embeddedCompletionScripts() complete_install.ShellScripts {
+    return .{
+        .bash = CompletionShell.bash.script(),
+        .zsh = CompletionShell.zsh.script(),
+        .fish = CompletionShell.fish.script(),
+        .powershell = CompletionShell.powershell.script(),
+    };
+}
 
 pub const RemoteShell = enum {
     auto,
@@ -92,6 +191,7 @@ pub const CliOptions = struct {
 pub const ParseOutcome = union(enum) {
     help: void,
     version: void,
+    complete: CompleteCommand,
     ok: CliOptions,
     err: []const u8,
 };
@@ -115,7 +215,94 @@ fn isFlagArg(arg: []const u8) bool {
     return arg.len > 1 and arg[0] == '-';
 }
 
+pub fn parseCompleteArgs(allocator: Allocator, rest: []const []const u8) Allocator.Error!CompleteCommand {
+    if (rest.len == 0) {
+        return .{ .err = "missing shell name (expected bash, zsh, fish, powershell, pwsh, or --install)" };
+    }
+    const first = rest[0];
+    if (std.mem.eql(u8, first, "--hosts")) {
+        if (rest.len > 2) {
+            return .{ .err = try std.fmt.allocPrint(allocator, "unexpected extra argument '{s}'", .{rest[2]}) };
+        }
+        return .{ .hosts = if (rest.len == 2) rest[1] else "" };
+    }
+    if (std.mem.eql(u8, first, "--keys")) {
+        if (rest.len > 2) {
+            return .{ .err = try std.fmt.allocPrint(allocator, "unexpected extra argument '{s}'", .{rest[2]}) };
+        }
+        return .{ .keys = if (rest.len == 2) rest[1] else "" };
+    }
+
+    var do_install = false;
+    var install_target: ?complete_install.InstallTarget = null;
+    var install_scope: complete_install.InstallScope = .user;
+    var saw_scope = false;
+    var positional: ?[]const u8 = null;
+
+    for (rest) |arg| {
+        if (std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "-?") or std.mem.eql(u8, arg, "--help")) {
+            return .help;
+        }
+        if (std.mem.eql(u8, arg, "--install")) {
+            do_install = true;
+            continue;
+        }
+        if (std.mem.startsWith(u8, arg, "--install=")) {
+            do_install = true;
+            const raw = arg["--install=".len..];
+            install_target = complete_install.InstallTarget.parse(raw) orelse {
+                return .{ .err = try std.fmt.allocPrint(allocator, "unsupported shell '{s}' (expected auto, all, bash, zsh, fish, powershell, or pwsh)", .{raw}) };
+            };
+            continue;
+        }
+        if (std.mem.eql(u8, arg, "--user")) {
+            install_scope = .user;
+            saw_scope = true;
+            continue;
+        }
+        if (std.mem.eql(u8, arg, "--system")) {
+            install_scope = .system;
+            saw_scope = true;
+            continue;
+        }
+        if (arg.len > 0 and arg[0] == '-') {
+            return .{ .err = try std.fmt.allocPrint(allocator, "unknown option '{s}'", .{arg}) };
+        }
+        if (positional != null) {
+            return .{ .err = try std.fmt.allocPrint(allocator, "unexpected extra argument '{s}'", .{arg}) };
+        }
+        positional = arg;
+        install_target = complete_install.InstallTarget.parse(arg) orelse {
+            return .{ .err = try std.fmt.allocPrint(allocator, "unsupported shell '{s}' (expected bash, zsh, fish, powershell, or pwsh)", .{arg}) };
+        };
+    }
+
+    if (do_install) {
+        return .{ .install = .{
+            .target = install_target orelse .auto,
+            .scope = install_scope,
+        } };
+    }
+
+    if (saw_scope) {
+        return .{ .err = "--user and --system can only be used with --install" };
+    }
+
+    if (positional) |raw| {
+        if (CompletionShell.parse(raw)) |sh| {
+            return .{ .script = sh };
+        }
+        return .{ .err = try std.fmt.allocPrint(allocator, "unsupported shell '{s}' (expected bash, zsh, fish, powershell, or pwsh)", .{raw}) };
+    }
+
+    return .{ .err = "missing shell name (expected bash, zsh, fish, powershell, pwsh, or --install)" };
+}
+
 pub fn parseArgs(allocator: Allocator, args: []const []const u8) Allocator.Error!ParseOutcome {
+    if (args.len > 1 and std.mem.eql(u8, args[1], "_complete")) {
+        return .{ .complete = try parseCompleteArgs(allocator, args[2..]) };
+    }
+
     var opts: CliOptions = .{};
     if (args.len > 0 and args[0].len > 0) {
         opts.prog_name = pathBasename(args[0]);
@@ -568,6 +755,329 @@ pub fn createUniqueTempDir(allocator: Allocator, io: Io, environ_map: *const Env
     return full_path;
 }
 
+fn isValidHostCandidate(token: []const u8) bool {
+    if (token.len == 0) return false;
+    for (token) |c| {
+        if (c == '*' or c == '?' or c == '!' or c == ' ' or c == '\t') return false;
+    }
+    return true;
+}
+
+fn appendUniqueHost(
+    allocator: Allocator,
+    seen: *std.StringHashMapUnmanaged(void),
+    out: *std.ArrayList([]const u8),
+    host: []const u8,
+) Allocator.Error!void {
+    if (!isValidHostCandidate(host)) return;
+    if (seen.contains(host)) return;
+    const dup = try allocator.dupe(u8, host);
+    errdefer allocator.free(dup);
+    try seen.put(allocator, dup, {});
+    try out.append(allocator, dup);
+}
+
+fn stripSshConfigComment(raw: []const u8) []const u8 {
+    var in_quotes = false;
+    for (raw, 0..) |c, idx| {
+        if (c == '"') {
+            in_quotes = !in_quotes;
+        } else if (c == '#' and !in_quotes) {
+            return raw[0..idx];
+        }
+    }
+    return raw;
+}
+
+fn trimQuotes(s: []const u8) []const u8 {
+    if (s.len >= 2 and ((s[0] == '"' and s[s.len - 1] == '"') or (s[0] == '\'' and s[s.len - 1] == '\''))) {
+        return s[1 .. s.len - 1];
+    }
+    return s;
+}
+
+pub fn parseSshConfigHosts(
+    allocator: Allocator,
+    content: []const u8,
+    seen: *std.StringHashMapUnmanaged(void),
+    out: *std.ArrayList([]const u8),
+) Allocator.Error!void {
+    var lines = std.mem.splitScalar(u8, content, '\n');
+    while (lines.next()) |raw_line| {
+        const no_cr = std.mem.trimEnd(u8, raw_line, "\r");
+        const no_comment = stripSshConfigComment(no_cr);
+        const line = std.mem.trim(u8, no_comment, " \t");
+        if (line.len == 0) continue;
+
+        var key_end: usize = 0;
+        while (key_end < line.len and line[key_end] != ' ' and line[key_end] != '\t' and line[key_end] != '=') {
+            key_end += 1;
+        }
+        const keyword = line[0..key_end];
+        if (!std.ascii.eqlIgnoreCase(keyword, "host")) continue;
+
+        var rest = std.mem.trimStart(u8, line[key_end..], " \t");
+        if (rest.len > 0 and rest[0] == '=') {
+            rest = std.mem.trimStart(u8, rest[1..], " \t");
+        }
+        if (rest.len == 0) continue;
+
+        var tok_it = std.mem.tokenizeAny(u8, rest, " \t");
+        while (tok_it.next()) |tok| {
+            const cleaned = trimQuotes(tok);
+            try appendUniqueHost(allocator, seen, out, cleaned);
+        }
+    }
+}
+
+pub fn parseSshConfigIncludes(allocator: Allocator, content: []const u8) Allocator.Error![][]const u8 {
+    var includes: std.ArrayList([]const u8) = .empty;
+    errdefer {
+        for (includes.items) |inc| allocator.free(inc);
+        includes.deinit(allocator);
+    }
+
+    var lines = std.mem.splitScalar(u8, content, '\n');
+    while (lines.next()) |raw_line| {
+        const no_cr = std.mem.trimEnd(u8, raw_line, "\r");
+        const no_comment = stripSshConfigComment(no_cr);
+        const line = std.mem.trim(u8, no_comment, " \t");
+        if (line.len == 0) continue;
+
+        var key_end: usize = 0;
+        while (key_end < line.len and line[key_end] != ' ' and line[key_end] != '\t' and line[key_end] != '=') {
+            key_end += 1;
+        }
+        const keyword = line[0..key_end];
+        if (!std.ascii.eqlIgnoreCase(keyword, "include")) continue;
+
+        var rest = std.mem.trimStart(u8, line[key_end..], " \t");
+        if (rest.len > 0 and rest[0] == '=') {
+            rest = std.mem.trimStart(u8, rest[1..], " \t");
+        }
+        var tok_it = std.mem.tokenizeAny(u8, rest, " \t");
+        while (tok_it.next()) |tok| {
+            const cleaned = trimQuotes(tok);
+            if (cleaned.len > 0) {
+                try includes.append(allocator, try allocator.dupe(u8, cleaned));
+            }
+        }
+    }
+
+    return includes.toOwnedSlice(allocator);
+}
+
+pub fn parseKnownHostsEntries(
+    allocator: Allocator,
+    content: []const u8,
+    seen: *std.StringHashMapUnmanaged(void),
+    out: *std.ArrayList([]const u8),
+) Allocator.Error!void {
+    var lines = std.mem.splitScalar(u8, content, '\n');
+    while (lines.next()) |raw_line| {
+        const line = std.mem.trim(u8, raw_line, " \t\r");
+        if (line.len == 0) continue;
+        if (line[0] == '#' or line[0] == '@' or line[0] == '|') continue;
+
+        var tok_it = std.mem.tokenizeAny(u8, line, " \t");
+        const host_field = tok_it.next() orelse continue;
+
+        var host_it = std.mem.splitScalar(u8, host_field, ',');
+        while (host_it.next()) |raw_entry| {
+            var entry = raw_entry;
+            if (entry.len == 0) continue;
+            if (entry[0] == '[') {
+                if (std.mem.indexOfScalar(u8, entry, ']')) |close_idx| {
+                    entry = entry[1..close_idx];
+                } else {
+                    continue;
+                }
+            }
+            try appendUniqueHost(allocator, seen, out, entry);
+        }
+    }
+}
+
+pub fn filterHostCandidates(
+    allocator: Allocator,
+    hosts: []const []const u8,
+    prefix: []const u8,
+) Allocator.Error![][]const u8 {
+    var user_prefix: []const u8 = "";
+    var host_prefix: []const u8 = prefix;
+    if (std.mem.indexOfScalar(u8, prefix, '@')) |at_idx| {
+        user_prefix = prefix[0 .. at_idx + 1];
+        host_prefix = prefix[at_idx + 1 ..];
+    }
+
+    var filtered: std.ArrayList([]const u8) = .empty;
+    errdefer {
+        for (filtered.items) |item| allocator.free(item);
+        filtered.deinit(allocator);
+    }
+
+    for (hosts) |h| {
+        if (std.mem.startsWith(u8, h, host_prefix)) {
+            const candidate = try std.fmt.allocPrint(allocator, "{s}{s}", .{ user_prefix, h });
+            try filtered.append(allocator, candidate);
+        }
+    }
+
+    return filtered.toOwnedSlice(allocator);
+}
+
+fn readFileMaxAbsolute(allocator: Allocator, io: Io, path: []const u8, max_bytes: usize) ?[]u8 {
+    var file = Io.Dir.openFileAbsolute(io, path, .{}) catch return null;
+    defer file.close(io);
+
+    var reader = file.reader(io, &.{});
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(allocator);
+    var chunk: [4096]u8 = undefined;
+    while (true) {
+        const n = reader.interface.readSliceShort(&chunk) catch return null;
+        if (n == 0) break;
+        if (out.items.len + n > max_bytes) break;
+        out.appendSlice(allocator, chunk[0..n]) catch return null;
+    }
+    return out.toOwnedSlice(allocator) catch null;
+}
+
+fn collectSshIncludeHosts(
+    allocator: Allocator,
+    io: Io,
+    environ_map: *const Environ.Map,
+    ssh_dir_path: []const u8,
+    pattern: []const u8,
+    seen: *std.StringHashMapUnmanaged(void),
+    out: *std.ArrayList([]const u8),
+) !void {
+    const expanded = try expandTilde(allocator, environ_map, pattern);
+    defer allocator.free(expanded);
+
+    const resolved = if (std.fs.path.isAbsolute(expanded))
+        try allocator.dupe(u8, expanded)
+    else
+        try std.fs.path.join(allocator, &.{ ssh_dir_path, expanded });
+    defer allocator.free(resolved);
+
+    if (std.mem.endsWith(u8, resolved, "/*") or std.mem.endsWith(u8, resolved, "\\*")) {
+        const dir_path = resolved[0 .. resolved.len - 2];
+        var inc_dir = Io.Dir.openDirAbsolute(io, dir_path, .{ .iterate = true }) catch return;
+        defer inc_dir.close(io);
+
+        var it = inc_dir.iterate();
+        while (it.next(io) catch null) |entry| {
+            if (entry.kind != .file and entry.kind != .sym_link) continue;
+            if (entry.name.len == 0 or entry.name[0] == '.') continue;
+            const file_path = try std.fs.path.join(allocator, &.{ dir_path, entry.name });
+            defer allocator.free(file_path);
+            if (readFileMaxAbsolute(allocator, io, file_path, 512 * 1024)) |inc_content| {
+                defer allocator.free(inc_content);
+                try parseSshConfigHosts(allocator, inc_content, seen, out);
+            }
+        }
+    } else if (std.mem.indexOfAny(u8, resolved, "*?") == null) {
+        if (readFileMaxAbsolute(allocator, io, resolved, 512 * 1024)) |inc_content| {
+            defer allocator.free(inc_content);
+            try parseSshConfigHosts(allocator, inc_content, seen, out);
+        }
+    }
+}
+
+pub fn collectCompletionHosts(
+    allocator: Allocator,
+    io: Io,
+    environ_map: *const Environ.Map,
+    prefix: []const u8,
+) ![][]const u8 {
+    const home = getHomeDir(environ_map) orelse return allocator.alloc([]const u8, 0);
+    const ssh_dir_path = try std.fs.path.join(allocator, &.{ home, ".ssh" });
+    defer allocator.free(ssh_dir_path);
+
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    defer seen.deinit(allocator);
+
+    var hosts: std.ArrayList([]const u8) = .empty;
+    defer {
+        for (hosts.items) |h| allocator.free(h);
+        hosts.deinit(allocator);
+    }
+
+    const config_path = try std.fs.path.join(allocator, &.{ ssh_dir_path, "config" });
+    defer allocator.free(config_path);
+    if (readFileMaxAbsolute(allocator, io, config_path, 512 * 1024)) |cfg| {
+        defer allocator.free(cfg);
+        try parseSshConfigHosts(allocator, cfg, &seen, &hosts);
+        const includes = try parseSshConfigIncludes(allocator, cfg);
+        defer {
+            for (includes) |inc| allocator.free(inc);
+            allocator.free(includes);
+        }
+        for (includes) |inc| {
+            try collectSshIncludeHosts(allocator, io, environ_map, ssh_dir_path, inc, &seen, &hosts);
+        }
+    }
+
+    const known_path = try std.fs.path.join(allocator, &.{ ssh_dir_path, "known_hosts" });
+    defer allocator.free(known_path);
+    if (readFileMaxAbsolute(allocator, io, known_path, 2 * 1024 * 1024)) |kh| {
+        defer allocator.free(kh);
+        try parseKnownHostsEntries(allocator, kh, &seen, &hosts);
+    }
+
+    return filterHostCandidates(allocator, hosts.items, prefix);
+}
+
+fn stringLessThan(_: void, a: []const u8, b: []const u8) bool {
+    return std.mem.order(u8, a, b) == .lt;
+}
+
+pub fn collectCompletionKeys(
+    allocator: Allocator,
+    io: Io,
+    environ_map: *const Environ.Map,
+    prefix: []const u8,
+) ![][]const u8 {
+    const home = getHomeDir(environ_map) orelse return allocator.alloc([]const u8, 0);
+    const ssh_dir_path = try std.fs.path.join(allocator, &.{ home, ".ssh" });
+    defer allocator.free(ssh_dir_path);
+
+    var ssh_dir = Io.Dir.openDirAbsolute(io, ssh_dir_path, .{ .iterate = true }) catch |err| switch (err) {
+        error.FileNotFound, error.NotDir => return allocator.alloc([]const u8, 0),
+        else => return err,
+    };
+    defer ssh_dir.close(io);
+
+    const use_absolute = std.fs.path.isAbsolute(prefix) or std.mem.startsWith(u8, prefix, home);
+    var keys: std.ArrayList([]const u8) = .empty;
+    errdefer {
+        for (keys.items) |k| allocator.free(k);
+        keys.deinit(allocator);
+    }
+
+    var it = ssh_dir.iterate();
+    while (try it.next(io)) |entry| {
+        if (entry.kind != .file and entry.kind != .sym_link) continue;
+        if (!std.mem.endsWith(u8, entry.name, ".pub")) continue;
+        if (std.mem.endsWith(u8, entry.name, "-cert.pub")) continue;
+
+        const candidate = if (use_absolute)
+            try std.fs.path.join(allocator, &.{ ssh_dir_path, entry.name })
+        else
+            try std.fmt.allocPrint(allocator, "~/.ssh/{s}", .{entry.name});
+
+        if (std.mem.startsWith(u8, candidate, prefix)) {
+            try keys.append(allocator, candidate);
+        } else {
+            allocator.free(candidate);
+        }
+    }
+
+    std.mem.sort([]const u8, keys.items, {}, stringLessThan);
+    return keys.toOwnedSlice(allocator);
+}
+
 // ---------------- Unit Tests ----------------
 
 test "RemoteShell.parse and embedded scripts" {
@@ -736,4 +1246,133 @@ test "detectRemoteFallback identifies Windows CMD, PowerShell, and NetScreen" {
     try std.testing.expectEqual(@as(?RemoteShell, .powershell), detectRemoteFallback("exec : The term 'exec' is not recognized as the name of a cmdlet"));
     try std.testing.expectEqual(@as(?RemoteShell, .netscreen), detectRemoteFallback("unknown keyword sh"));
     try std.testing.expectEqual(@as(?RemoteShell, null), detectRemoteFallback("Permission denied (publickey)."));
+}
+
+test "CompletionShell.parse and embedded completion scripts" {
+    try std.testing.expectEqual(@as(?CompletionShell, .bash), CompletionShell.parse("bash"));
+    try std.testing.expectEqual(@as(?CompletionShell, .zsh), CompletionShell.parse("ZSH"));
+    try std.testing.expectEqual(@as(?CompletionShell, .fish), CompletionShell.parse("fish"));
+    try std.testing.expectEqual(@as(?CompletionShell, .powershell), CompletionShell.parse("powershell"));
+    try std.testing.expectEqual(@as(?CompletionShell, .powershell), CompletionShell.parse("pwsh"));
+    try std.testing.expectEqual(@as(?CompletionShell, null), CompletionShell.parse("cmd"));
+
+    inline for (std.enums.values(CompletionShell)) |sh| {
+        try std.testing.expect(sh.script().len > 100);
+    }
+}
+
+test "parseArgs and parseCompleteArgs handle _complete subcommand" {
+    const gpa = std.testing.allocator;
+
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete", "bash" })) {
+        .complete => |cmd| try std.testing.expectEqual(CompleteCommand{ .script = .bash }, cmd),
+        else => return error.TestUnexpectedResult,
+    }
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete", "--help" })) {
+        .complete => |cmd| try std.testing.expectEqual(CompleteCommand.help, cmd),
+        else => return error.TestUnexpectedResult,
+    }
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete", "--hosts", "alice@ex" })) {
+        .complete => |cmd| switch (cmd) {
+            .hosts => |p| try std.testing.expectEqualStrings("alice@ex", p),
+            else => return error.TestUnexpectedResult,
+        },
+        else => return error.TestUnexpectedResult,
+    }
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete", "--keys" })) {
+        .complete => |cmd| switch (cmd) {
+            .keys => |p| try std.testing.expectEqualStrings("", p),
+            else => return error.TestUnexpectedResult,
+        },
+        else => return error.TestUnexpectedResult,
+    }
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete", "--install", "--system", "zsh" })) {
+        .complete => |cmd| switch (cmd) {
+            .install => |cfg| {
+                try std.testing.expectEqual(complete_install.InstallTarget.zsh, cfg.target);
+                try std.testing.expectEqual(complete_install.InstallScope.system, cfg.scope);
+            },
+            else => return error.TestUnexpectedResult,
+        },
+        else => return error.TestUnexpectedResult,
+    }
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete", "--install=all" })) {
+        .complete => |cmd| switch (cmd) {
+            .install => |cfg| {
+                try std.testing.expectEqual(complete_install.InstallTarget.all, cfg.target);
+                try std.testing.expectEqual(complete_install.InstallScope.user, cfg.scope);
+            },
+            else => return error.TestUnexpectedResult,
+        },
+        else => return error.TestUnexpectedResult,
+    }
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete" })) {
+        .complete => |cmd| switch (cmd) {
+            .err => {},
+            else => return error.TestUnexpectedResult,
+        },
+        else => return error.TestUnexpectedResult,
+    }
+    switch (try parseArgs(gpa, &.{ "ssh-copy-id", "_complete", "--user" })) {
+        .complete => |cmd| switch (cmd) {
+            .err => {},
+            else => return error.TestUnexpectedResult,
+        },
+        else => return error.TestUnexpectedResult,
+    }
+}
+
+test "SSH config and known_hosts completion host discovery" {
+    const gpa = std.testing.allocator;
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    defer seen.deinit(gpa);
+    var hosts: std.ArrayList([]const u8) = .empty;
+    defer {
+        for (hosts.items) |h| gpa.free(h);
+        hosts.deinit(gpa);
+    }
+
+    const cfg =
+        \\# comment
+        \\Include conf.d/*.conf
+        \\Host alpha "beta" *.internal !ignored
+        \\  HostName 10.0.0.1
+        \\Host=gamma # inline comment
+    ;
+    try parseSshConfigHosts(gpa, cfg, &seen, &hosts);
+
+    const includes = try parseSshConfigIncludes(gpa, cfg);
+    defer {
+        for (includes) |inc| gpa.free(inc);
+        gpa.free(includes);
+    }
+    try std.testing.expectEqual(@as(usize, 1), includes.len);
+    try std.testing.expectEqualStrings("conf.d/*.conf", includes[0]);
+
+    const kh =
+        \\# known hosts
+        \\|1|hashed|entry ssh-ed25519 AAAA
+        \\@revoked revoked.example.com ssh-ed25519 AAAA
+        \\delta,[epsilon.local]:2222,alpha ssh-ed25519 AAAA
+    ;
+    try parseKnownHostsEntries(gpa, kh, &seen, &hosts);
+
+    try std.testing.expectEqual(@as(usize, 5), hosts.items.len);
+    try std.testing.expectEqualStrings("alpha", hosts.items[0]);
+    try std.testing.expectEqualStrings("beta", hosts.items[1]);
+    try std.testing.expectEqualStrings("gamma", hosts.items[2]);
+    try std.testing.expectEqualStrings("delta", hosts.items[3]);
+    try std.testing.expectEqualStrings("epsilon.local", hosts.items[4]);
+
+    const filtered = try filterHostCandidates(gpa, hosts.items, "alice@e");
+    defer {
+        for (filtered) |f| gpa.free(f);
+        gpa.free(filtered);
+    }
+    try std.testing.expectEqual(@as(usize, 1), filtered.len);
+    try std.testing.expectEqualStrings("alice@epsilon.local", filtered[0]);
+}
+
+comptime {
+    _ = complete_install;
 }
