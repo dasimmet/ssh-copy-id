@@ -394,6 +394,47 @@ td code {
   font-size: 0.86rem;
 }
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--accent);
+  color: #ffffff;
+  padding: 6px 12px;
+  border-radius: 0 0 4px 0;
+  font-size: 0.85rem;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  left: 8px;
+  top: 8px;
+}
+
+.faq-list {
+  display: grid;
+  gap: 10px;
+}
+
+.faq-list details {
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 10px 14px;
+  background: var(--bg);
+}
+
+.faq-list summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+
+.faq-list details p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .footer {
   margin-top: 36px;
   padding-top: 16px;

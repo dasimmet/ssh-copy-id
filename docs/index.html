@@ -3,16 +3,110 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ssh-copy-id — Cross-platform OpenSSH key installer</title>
-  <meta name="description" content="Install SSH public keys across Linux, macOS, BSD, and Windows with a single native binary built in Zig.">
+  <title>ssh-copy-id — SSH Key Installer (Windows, Linux, macOS)</title>
+  <meta name="description" content="Cross-platform ssh-copy-id native binary in Zig for Windows, Linux, macOS, and BSD. Install SSH public keys over SSH or SFTP with shell completion.">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+  <meta name="author" content="dasimmet">
+  <meta name="keywords" content="ssh-copy-id, ssh-copy-id windows, ssh-copy-id powershell, authorized_keys, openssh, ssh public key, zig, linux, macos, bsd, sftp">
+  <meta name="theme-color" content="#0969da" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://dasimmet.github.io/ssh-copy-id/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ssh-copy-id">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://dasimmet.github.io/ssh-copy-id/">
+  <meta property="og:title" content="ssh-copy-id — SSH Key Installer (Windows, Linux, macOS)">
+  <meta property="og:description" content="Cross-platform ssh-copy-id native binary in Zig for Windows, Linux, macOS, and BSD. Install SSH public keys over SSH or SFTP with shell completion.">
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="ssh-copy-id — Cross-platform SSH key installer">
+  <meta name="twitter:description" content="Native Zig implementation of ssh-copy-id(1) for Windows, Linux, macOS, and BSD with PowerShell, cmd.exe, POSIX sh, zsh, fish, and SFTP support.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "ssh-copy-id",
+        "alternateName": "dasimmet/ssh-copy-id",
+        "description": "A cross-platform Zig implementation of ssh-copy-id(1) that installs OpenSSH public keys across Windows, Linux, macOS, FreeBSD, OpenBSD, and NetBSD over SSH or SFTP.",
+        "url": "https://dasimmet.github.io/ssh-copy-id/",
+        "downloadUrl": "https://github.com/dasimmet/ssh-copy-id/releases",
+        "installUrl": "https://dasimmet.github.io/ssh-copy-id/#install",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Windows, Linux, macOS, FreeBSD, OpenBSD, NetBSD",
+        "programmingLanguage": "Zig",
+        "license": "https://opensource.org/licenses/MIT",
+        "codeRepository": "https://github.com/dasimmet/ssh-copy-id",
+        "author": {
+          "@type": "Person",
+          "name": "dasimmet",
+          "url": "https://github.com/dasimmet"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I install and run ssh-copy-id on Windows?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Run irm https://dasimmet.github.io/ssh-copy-id/install.ps1 | iex in PowerShell to install the native ssh-copy-id.exe binary without Administrator privileges, then run ssh-copy-id user@hostname."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which remote servers and shells are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "ssh-copy-id automatically detects and supports POSIX sh (dash, ash, bash, ksh), zsh, fish, Windows OpenSSH with PowerShell (powershell.exe and pwsh) or cmd.exe, and NetScreen ScreenOS. You can also override detection with --remote-shell."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does ssh-copy-id work when remote shell execution is restricted?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Pass -s to use SFTP mode, which downloads, deduplicates, and uploads the remote authorized_keys file directly over SFTP without invoking a remote shell."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I enable shell tab completion?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Pass --completions to install.sh or -Completions to install.ps1, or run ssh-copy-id _complete --install with just the binary installed. Manual scripts are available via ssh-copy-id _complete for bash, zsh, fish, and powershell."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#install">Skip to installation</a>
   <main class="page">
     <header class="man-header">
       <div><strong>SSH-COPY-ID(1)</strong> &mdash; dasimmet/ssh-copy-id</div>
       <nav class="man-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#usage">Options</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#faq">FAQ</a>
         <a href="https://github.com/dasimmet/ssh-copy-id">Source</a>
         <a href="https://github.com/dasimmet/ssh-copy-id/releases">Releases</a>
         <a href="install.sh">install.sh</a>
@@ -21,7 +115,7 @@
       </nav>
     </header>
 
-    <h1>ssh-copy-id</h1>
+    <h1>ssh-copy-id — Cross-platform SSH public key installer</h1>
     <p class="lead">
       A cross-platform Zig implementation of <code>ssh-copy-id(1)</code> that uses your system
       <code>ssh</code>, <code>ssh-add</code>, and <code>sftp</code> commands and embeds remote key-installation
@@ -35,8 +129,25 @@
       <div>License: <strong>MIT</strong></div>
     </div>
 
+    <section id="features" aria-labelledby="features-heading">
+      <h2 id="features-heading">Cross-platform SSH public key deployment</h2>
+      <p>
+        OpenSSH on Windows does not ship with the standard <code>ssh-copy-id</code> utility, and traditional shell
+        implementations rely on Unix-only utilities. This project provides a single static, zero-dependency
+        <strong>ssh-copy-id</strong> executable compiled with Zig that behaves like Linux <code>ssh-copy-id(1)</code>
+        across <strong>Windows, Linux, macOS, FreeBSD, OpenBSD, and NetBSD</strong>.
+      </p>
+      <p>
+        Before appending keys to <code>authorized_keys</code>, it queries <code>ssh-add -L</code> or local
+        <code>~/.ssh/id*.pub</code> keys, probes the remote host to skip already-installed keys (unless
+        <code>-f</code> is passed), and automatically adapts to remote targets running POSIX <code>sh</code>,
+        <code>zsh</code>, <code>fish</code>, Windows OpenSSH (<code>PowerShell</code> or <code>cmd.exe</code>), or
+        NetScreen ScreenOS.
+      </p>
+    </section>
+
     <section id="install" aria-labelledby="install-heading">
-      <h2 id="install-heading">Install to PATH</h2>
+      <h2 id="install-heading">Install ssh-copy-id to PATH</h2>
       <p>
         Both installers verify SHA-256 checksums, work with or without administrative privileges, and look for an
         existing writable directory on your <code>PATH</code> without modifying shell configs or Windows
@@ -149,7 +260,7 @@
     </section>
 
     <section id="usage" aria-labelledby="usage-heading">
-      <h2 id="usage-heading">Synopsis and options</h2>
+      <h2 id="usage-heading">CLI synopsis and options</h2>
       <pre class="synopsis">ssh-copy-id [-h|-?|-f|-n|-s|-x] [-i [identity_file]] [-t target_path] [-F ssh_config] [[-o ssh_option] ...] [-p port] [user@]hostname</pre>
 
       <div class="table-wrap">
@@ -253,7 +364,7 @@ ssh-copy-id _complete powershell | Out-String | Invoke-Expression</code></pre>
     </section>
 
     <section id="downloads" aria-labelledby="downloads-heading">
-      <h2 id="downloads-heading">Binary archives</h2>
+      <h2 id="downloads-heading">Prebuilt binary downloads</h2>
       <p>
         Every tagged release publishes prebuilt binaries and <code>checksums.txt</code> on
         <a href="https://github.com/dasimmet/ssh-copy-id/releases">GitHub Releases</a>. The latest
@@ -274,137 +385,176 @@ ssh-copy-id _complete powershell | Out-String | Invoke-Expression</code></pre>
             <tr>
               <td><code>x86_64-linux-musl</code></td>
               <td>Linux x86_64 (static)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-linux-musl.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86_64-linux-musl.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-linux-musl.tar.gz">x86_64-linux-musl.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86_64-linux-musl.tar.gz">x86_64-linux-musl (main)</a></td>
             </tr>
             <tr>
               <td><code>x86_64-linux-gnu</code></td>
               <td>Linux x86_64 (glibc)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-linux-gnu.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86_64-linux-gnu.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-linux-gnu.tar.gz">x86_64-linux-gnu.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86_64-linux-gnu.tar.gz">x86_64-linux-gnu (main)</a></td>
             </tr>
             <tr>
               <td><code>aarch64-linux-musl</code></td>
               <td>Linux ARM64 (static)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-linux-musl.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-aarch64-linux-musl.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-linux-musl.tar.gz">aarch64-linux-musl.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-aarch64-linux-musl.tar.gz">aarch64-linux-musl (main)</a></td>
             </tr>
             <tr>
               <td><code>aarch64-linux-gnu</code></td>
               <td>Linux ARM64 (glibc)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-linux-gnu.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-aarch64-linux-gnu.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-linux-gnu.tar.gz">aarch64-linux-gnu.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-aarch64-linux-gnu.tar.gz">aarch64-linux-gnu (main)</a></td>
             </tr>
             <tr>
               <td><code>arm-linux-musleabihf</code></td>
               <td>Linux ARMv7 hard-float (static)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-arm-linux-musleabihf.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-arm-linux-musleabihf.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-arm-linux-musleabihf.tar.gz">arm-linux-musleabihf.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-arm-linux-musleabihf.tar.gz">arm-linux-musleabihf (main)</a></td>
             </tr>
             <tr>
               <td><code>arm-linux-gnueabihf</code></td>
               <td>Linux ARMv7 hard-float (glibc)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-arm-linux-gnueabihf.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-arm-linux-gnueabihf.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-arm-linux-gnueabihf.tar.gz">arm-linux-gnueabihf.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-arm-linux-gnueabihf.tar.gz">arm-linux-gnueabihf (main)</a></td>
             </tr>
             <tr>
               <td><code>riscv64-linux-musl</code></td>
               <td>Linux RISC-V 64 (static)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-riscv64-linux-musl.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-riscv64-linux-musl.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-riscv64-linux-musl.tar.gz">riscv64-linux-musl.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-riscv64-linux-musl.tar.gz">riscv64-linux-musl (main)</a></td>
             </tr>
             <tr>
               <td><code>riscv64-linux-gnu</code></td>
               <td>Linux RISC-V 64 (glibc)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-riscv64-linux-gnu.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-riscv64-linux-gnu.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-riscv64-linux-gnu.tar.gz">riscv64-linux-gnu.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-riscv64-linux-gnu.tar.gz">riscv64-linux-gnu (main)</a></td>
             </tr>
             <tr>
               <td><code>loongarch64-linux-musl</code></td>
               <td>Linux LoongArch64 (static)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-loongarch64-linux-musl.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-loongarch64-linux-musl.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-loongarch64-linux-musl.tar.gz">loongarch64-linux-musl.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-loongarch64-linux-musl.tar.gz">loongarch64-linux-musl (main)</a></td>
             </tr>
             <tr>
               <td><code>loongarch64-linux-gnu</code></td>
               <td>Linux LoongArch64 (glibc)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-loongarch64-linux-gnu.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-loongarch64-linux-gnu.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-loongarch64-linux-gnu.tar.gz">loongarch64-linux-gnu.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-loongarch64-linux-gnu.tar.gz">loongarch64-linux-gnu (main)</a></td>
             </tr>
             <tr>
               <td><code>x86-linux-musl</code></td>
               <td>Linux x86 32-bit (static)</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86-linux-musl.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86-linux-musl.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86-linux-musl.tar.gz">x86-linux-musl.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86-linux-musl.tar.gz">x86-linux-musl (main)</a></td>
             </tr>
             <tr>
               <td><code>aarch64-macos</code></td>
               <td>macOS Apple Silicon</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-macos.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-aarch64-macos.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-macos.tar.gz">aarch64-macos.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-aarch64-macos.tar.gz">aarch64-macos (main)</a></td>
             </tr>
             <tr>
               <td><code>x86_64-macos</code></td>
               <td>macOS Intel</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-macos.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86_64-macos.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-macos.tar.gz">x86_64-macos.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86_64-macos.tar.gz">x86_64-macos (main)</a></td>
             </tr>
             <tr>
               <td><code>x86_64-windows</code></td>
               <td>Windows x86_64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-windows.zip">.zip</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86_64-windows.zip">.zip</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-windows.zip">x86_64-windows.zip</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86_64-windows.zip">x86_64-windows (main)</a></td>
             </tr>
             <tr>
               <td><code>aarch64-windows</code></td>
               <td>Windows ARM64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-windows.zip">.zip</a></td>
-              <td><a href="builds/main/ssh-copy-id-aarch64-windows.zip">.zip</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-windows.zip">aarch64-windows.zip</a></td>
+              <td><a href="builds/main/ssh-copy-id-aarch64-windows.zip">aarch64-windows (main)</a></td>
             </tr>
             <tr>
               <td><code>x86-windows</code></td>
               <td>Windows x86 32-bit</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86-windows.zip">.zip</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86-windows.zip">.zip</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86-windows.zip">x86-windows.zip</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86-windows.zip">x86-windows (main)</a></td>
             </tr>
             <tr>
               <td><code>x86_64-freebsd</code></td>
               <td>FreeBSD amd64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-freebsd.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86_64-freebsd.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-freebsd.tar.gz">x86_64-freebsd.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86_64-freebsd.tar.gz">x86_64-freebsd (main)</a></td>
             </tr>
             <tr>
               <td><code>aarch64-freebsd</code></td>
               <td>FreeBSD arm64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-freebsd.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-aarch64-freebsd.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-freebsd.tar.gz">aarch64-freebsd.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-aarch64-freebsd.tar.gz">aarch64-freebsd (main)</a></td>
             </tr>
             <tr>
               <td><code>x86_64-openbsd</code></td>
               <td>OpenBSD amd64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-openbsd.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86_64-openbsd.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-openbsd.tar.gz">x86_64-openbsd.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86_64-openbsd.tar.gz">x86_64-openbsd (main)</a></td>
             </tr>
             <tr>
               <td><code>aarch64-openbsd</code></td>
               <td>OpenBSD arm64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-openbsd.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-aarch64-openbsd.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-openbsd.tar.gz">aarch64-openbsd.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-aarch64-openbsd.tar.gz">aarch64-openbsd (main)</a></td>
             </tr>
             <tr>
               <td><code>x86_64-netbsd</code></td>
               <td>NetBSD amd64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-netbsd.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-x86_64-netbsd.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-x86_64-netbsd.tar.gz">x86_64-netbsd.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-x86_64-netbsd.tar.gz">x86_64-netbsd (main)</a></td>
             </tr>
             <tr>
               <td><code>aarch64-netbsd</code></td>
               <td>NetBSD arm64</td>
-              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-netbsd.tar.gz">.tar.gz</a></td>
-              <td><a href="builds/main/ssh-copy-id-aarch64-netbsd.tar.gz">.tar.gz</a></td>
+              <td><a href="https://github.com/dasimmet/ssh-copy-id/releases/latest/download/ssh-copy-id-aarch64-netbsd.tar.gz">aarch64-netbsd.tar.gz</a></td>
+              <td><a href="builds/main/ssh-copy-id-aarch64-netbsd.tar.gz">aarch64-netbsd (main)</a></td>
             </tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-heading">
+      <h2 id="faq-heading">Frequently asked questions</h2>
+      <div class="faq-list">
+        <details open>
+          <summary>How do I install and run ssh-copy-id on Windows?</summary>
+          <p>
+            Run <code>irm https://dasimmet.github.io/ssh-copy-id/install.ps1 | iex</code> in PowerShell to install
+            the native <code>ssh-copy-id.exe</code> binary without Administrator privileges, then run
+            <code>ssh-copy-id user@hostname</code>.
+          </p>
+        </details>
+        <details>
+          <summary>Which remote servers and shells are supported?</summary>
+          <p>
+            <code>ssh-copy-id</code> automatically detects and supports POSIX <code>sh</code> (<code>dash</code>,
+            <code>ash</code>, <code>bash</code>, <code>ksh</code>), <code>zsh</code>, <code>fish</code>, Windows
+            OpenSSH with PowerShell (<code>powershell.exe</code> and <code>pwsh</code>) or <code>cmd.exe</code>, and
+            NetScreen ScreenOS. You can also override detection with <code>--remote-shell</code>.
+          </p>
+        </details>
+        <details>
+          <summary>How does ssh-copy-id work when remote shell execution is restricted?</summary>
+          <p>
+            Pass <code>-s</code> to use SFTP mode, which downloads, deduplicates, and uploads the remote
+            <code>authorized_keys</code> file directly over <code>sftp</code> without invoking a remote shell.
+          </p>
+        </details>
+        <details>
+          <summary>How do I enable shell tab completion?</summary>
+          <p>
+            Pass <code>--completions</code> to <a href="install.sh">install.sh</a> or <code>-Completions</code> to
+            <a href="install.ps1">install.ps1</a>, or run <code>ssh-copy-id _complete --install</code> with just the
+            binary installed. Manual scripts are available via <code>ssh-copy-id _complete</code> for
+            <code>bash</code>, <code>zsh</code>, <code>fish</code>, and <code>powershell</code>.
+          </p>
+        </details>
       </div>
     </section>
 

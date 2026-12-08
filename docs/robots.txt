@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dasimmet.github.io/ssh-copy-id/sitemap.xml
